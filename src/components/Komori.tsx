@@ -1,17 +1,27 @@
 import type { Hand, State } from "../game/engine";
+import { CONFIG } from "../game/config";
 
 // Figma 4:6の線画をパーツ化。顔の縮小はせず、殻の奥へ移動して隠す。
 export function Komori({ state, hand }: { state: State; hand: Hand | null }) {
     const asleep = state.phase === "sleeping";
     const sleepy = state.phase === "drowsy";
-    const softEyes = state.stroking || sleepy;
+    const retreating =
+        asleep ||
+        state.phase === "startled" ||
+        state.absence >= CONFIG.retreatAfter;
+    const softEyes = state.stroking || sleepy || retreating;
     const lookX = hand
         ? Math.max(-5, Math.min(5, (hand.x - 625) / 45))
         : Math.sin(state.clock * 1.4) * 3;
     const lookY = hand ? Math.max(-3, Math.min(3, (hand.y - 505) / 70)) : 0;
-    const breathe = asleep
-        ? 1 + Math.sin((state.clock * Math.PI) / 2.2) * 0.008
-        : 1;
+    const breathPeriod = asleep
+        ? CONFIG.sleepBreathPeriod
+        : CONFIG.awakeBreathPeriod;
+    const breathScale = asleep
+        ? CONFIG.sleepBreathScale
+        : CONFIG.awakeBreathScale;
+    const breathe =
+        1 + Math.sin((state.clock * 2 * Math.PI) / breathPeriod) * breathScale;
     const faceScale = 0.55 + state.reveal * 0.45;
     const faceOpacity = Math.min(1, state.reveal * 2.5);
     return (
@@ -116,12 +126,17 @@ export function Komori({ state, hand }: { state: State; hand: Hand | null }) {
                         </g>
                         {sleepy ? (
                             <ellipse
+                                className="yawn-mouth"
                                 cx="236"
                                 cy="280"
                                 rx="5"
                                 ry="7"
+                                fill="var(--ink)"
                                 stroke="var(--ink)"
                                 strokeWidth="2"
+                                style={{
+                                    animationDuration: `${CONFIG.yawnDuration}s`,
+                                }}
                             />
                         ) : (
                             <path
@@ -137,12 +152,21 @@ export function Komori({ state, hand }: { state: State; hand: Hand | null }) {
                         />
                     </g>
                 </g>
-                <path
-                    d="M169 310C159 317 161 324 181 324M297 309C315 314 318 322 300 325"
-                    stroke="var(--ink)"
-                    strokeWidth="2.4"
-                    opacity={Math.max(0, (state.reveal - 0.9) * 10)}
-                />
+                <g opacity={Math.max(0, (state.reveal - 0.9) * 10)}>
+                    <path
+                        className={asleep ? undefined : "awake-foot"}
+                        d="M169 310C159 317 161 324 181 324"
+                        stroke="var(--ink)"
+                        strokeWidth="2.4"
+                    />
+                    <path
+                        className={asleep ? undefined : "awake-foot"}
+                        style={{ animationDelay: "1.7s" }}
+                        d="M297 309C315 314 318 322 300 325"
+                        stroke="var(--ink)"
+                        strokeWidth="2.4"
+                    />
+                </g>
             </g>
             {state.phase === "startled" && state.phaseTime < 0.7 && (
                 <path

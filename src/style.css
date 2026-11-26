@@ -79,6 +79,18 @@ input:focus-visible {
     transform-origin: 237px 253px;
     animation: blink 6.7s infinite;
 }
+.yawn-mouth {
+    transform-origin: 236px 280px;
+    animation-name: yawn;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: 1;
+    animation-fill-mode: both;
+}
+.awake-foot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: foot-twitch 5.6s ease-in-out infinite;
+}
 .sleep-marks {
     animation: breath 4.4s ease-in-out infinite;
 }
@@ -182,6 +194,34 @@ input:focus-visible {
         transform: translateY(-3px);
     }
 }
+@keyframes yawn {
+    0%,
+    100% {
+        transform: scaleY(0.12);
+    }
+    28% {
+        transform: scaleY(0.2);
+    }
+    58% {
+        transform: scaleY(1.35);
+    }
+    78% {
+        transform: scaleY(1);
+    }
+}
+@keyframes foot-twitch {
+    0%,
+    83%,
+    100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    87% {
+        transform: translateY(-1px) rotate(-4deg);
+    }
+    92% {
+        transform: translateY(1px) rotate(2deg);
+    }
+}
 @keyframes hint-in {
     from {
         opacity: 0;
@@ -206,9 +246,29 @@ input:focus-visible {
     .primary {
         font-size: 16px;
     }
+    .options-backdrop {
+        padding: 10px;
+    }
+    .options-panel {
+        max-height: 96svh;
+        padding: 22px 18px;
+    }
+    .options-header h2 {
+        font-size: 25px;
+    }
+    .options-fields {
+        grid-template-columns: 1fr;
+    }
+    .options-actions {
+        bottom: 0;
+        margin: 12px -18px -22px;
+        padding: 12px 18px;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .eyes,
+    .yawn-mouth,
+    .awake-foot,
     .sleep-marks,
     .hint {
         animation: none;
