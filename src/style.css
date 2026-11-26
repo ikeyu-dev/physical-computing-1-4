@@ -161,6 +161,106 @@ input:focus-visible {
     color: #934335;
     max-width: 550px;
 }
+.options-trigger {
+    margin-top: -10px;
+}
+.options-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(249, 248, 244, 0.94);
+}
+.options-panel {
+    width: min(780px, 100%);
+    max-height: 90svh;
+    overflow: auto;
+    padding: 30px clamp(22px, 5vw, 52px);
+    border: 1px solid var(--line);
+    background: var(--paper);
+}
+.options-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 18px;
+}
+.options-header h2 {
+    margin: 0 0 8px;
+    font-size: 30px;
+    font-weight: 400;
+}
+.options-header p,
+.options-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+.options-form {
+    display: grid;
+    gap: 8px;
+}
+.options-group {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+.options-group summary {
+    cursor: pointer;
+    padding: 4px 0 10px;
+    font-size: 19px;
+}
+.options-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+}
+.option-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+}
+.option-value {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+}
+.option-value input {
+    width: 120px;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 7px 8px;
+    color: var(--ink);
+    background: #fffefa;
+}
+.options-note {
+    padding-top: 8px;
+}
+.options-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin: 12px calc(clamp(22px, 5vw, 52px) * -1) -30px;
+    padding: 14px clamp(22px, 5vw, 52px);
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+}
+.options-actions .primary {
+    font-size: 16px;
+    padding: 10px 18px;
+}
 .sr-only {
     position: absolute;
     width: 1px;

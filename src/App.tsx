@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Komori } from "./components/Komori";
 import { initialState, step, hint, type Hand, type Pose } from "./game/engine";
-import { CONFIG } from "./game/config";
+import {
+    applySettings,
+    CONFIG,
+    defaultSettings,
+    loadSettings,
+    saveSettings,
+    type GameSettings,
+} from "./game/config";
 import { SleepSound } from "./game/sound";
 import { startCamera, cameraError } from "./input/camera";
 import { HandFilter } from "./input/hand";
@@ -9,7 +16,370 @@ import openHand from "../assets/hand-candidates/lucide/hand-five-pale-orange.svg
 import closedHand from "../assets/hand-candidates/lucide/hand-grab-pale-orange.svg";
 
 type Mode = "setup" | "loading" | "camera" | "mouse";
+type SettingsSection = keyof GameSettings;
+type OptionField = {
+    section: SettingsSection;
+    key: string;
+    label: string;
+    min: number;
+    max: number;
+    step: number;
+    unit: string;
+};
+const OPTION_GROUPS: { title: string; fields: OptionField[] }[] = [
+    {
+        title: "顔と待機",
+        fields: [
+            {
+                section: "config",
+                key: "greetSeconds",
+                label: "顔を出すまで",
+                min: 0.2,
+                max: 8,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "peekEvery",
+                label: "覗く間隔",
+                min: 2,
+                max: 30,
+                step: 0.5,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "peekDuration",
+                label: "覗いている長さ",
+                min: 0.2,
+                max: 15,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "peekReveal",
+                label: "覗く深さ",
+                min: 0.1,
+                max: 1,
+                step: 0.05,
+                unit: "",
+            },
+            {
+                section: "config",
+                key: "hintSeconds",
+                label: "案内を表示する時間",
+                min: 0,
+                max: 60,
+                step: 1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "awakeBreathPeriod",
+                label: "起きている時の呼吸周期",
+                min: 1,
+                max: 20,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "awakeBreathScale",
+                label: "起きている時の呼吸の強さ",
+                min: 0,
+                max: 0.02,
+                step: 0.001,
+                unit: "",
+            },
+            {
+                section: "config",
+                key: "sleepBreathPeriod",
+                label: "睡眠中の呼吸周期",
+                min: 0.5,
+                max: 12,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "sleepBreathScale",
+                label: "睡眠中の呼吸の強さ",
+                min: 0,
+                max: 0.03,
+                step: 0.001,
+                unit: "",
+            },
+        ],
+    },
+    {
+        title: "撫でる・驚く",
+        fields: [
+            {
+                section: "config",
+                key: "comfortPerSecond",
+                label: "顔に近い時の好感度上昇",
+                min: 0,
+                max: 50,
+                step: 0.5,
+                unit: "点/秒",
+            },
+            {
+                section: "config",
+                key: "calmPerSecond",
+                label: "顔から離れた時の上昇",
+                min: 0,
+                max: 20,
+                step: 0.1,
+                unit: "点/秒",
+            },
+            {
+                section: "config",
+                key: "comfortLoss",
+                label: "驚いた時の減少",
+                min: 0,
+                max: 100,
+                step: 1,
+                unit: "",
+            },
+            {
+                section: "config",
+                key: "absenceLossPerSecond",
+                label: "不在時の減少",
+                min: 0,
+                max: 30,
+                step: 0.1,
+                unit: "/秒",
+            },
+            {
+                section: "config",
+                key: "strokeMinSpeed",
+                label: "目を細める速度の下限",
+                min: 0,
+                max: 800,
+                step: 1,
+                unit: "px/秒",
+            },
+            {
+                section: "config",
+                key: "strokeMaxSpeed",
+                label: "目を細める速度の上限",
+                min: 0,
+                max: 2000,
+                step: 10,
+                unit: "px/秒",
+            },
+            {
+                section: "config",
+                key: "startleSpeed",
+                label: "驚く動きの速度",
+                min: 100,
+                max: 4000,
+                step: 50,
+                unit: "px/秒",
+            },
+            {
+                section: "config",
+                key: "startleHold",
+                label: "驚き判定の継続時間",
+                min: 0.02,
+                max: 1,
+                step: 0.01,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "startleRecovery",
+                label: "驚きから戻るまで",
+                min: 0.1,
+                max: 15,
+                step: 0.1,
+                unit: "秒",
+            },
+        ],
+    },
+    {
+        title: "眠る・再開する",
+        fields: [
+            {
+                section: "config",
+                key: "retreatAfter",
+                label: "殻に戻り始める不在時間",
+                min: 1,
+                max: 180,
+                step: 1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "sleepAfterAbsence",
+                label: "不在で眠るまで",
+                min: 2,
+                max: 300,
+                step: 1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "drowsyAfterMax",
+                label: "最大からうとうとまで",
+                min: 0.1,
+                max: 60,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "sleepAfterMax",
+                label: "最大から眠るまで",
+                min: 0.2,
+                max: 120,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "sleepMinimum",
+                label: "眠っている最短時間",
+                min: 0.1,
+                max: 60,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "rearmAbsence",
+                label: "再開前に手を離す時間",
+                min: 0.1,
+                max: 15,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "absenceGrace",
+                label: "手の検出切れを待つ時間",
+                min: 0,
+                max: 5,
+                step: 0.1,
+                unit: "秒",
+            },
+            {
+                section: "config",
+                key: "yawnDuration",
+                label: "あくびの長さ",
+                min: 0.3,
+                max: 5,
+                step: 0.1,
+                unit: "秒",
+            },
+        ],
+    },
+    {
+        title: "判定範囲",
+        fields: [
+            {
+                section: "head",
+                key: "x",
+                label: "顔の中心 X",
+                min: 0,
+                max: 1280,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "head",
+                key: "y",
+                label: "顔の中心 Y",
+                min: 0,
+                max: 800,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "head",
+                key: "rx",
+                label: "顔の判定幅",
+                min: 0,
+                max: 640,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "head",
+                key: "ry",
+                label: "顔の判定高さ",
+                min: 0,
+                max: 400,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "near",
+                key: "x",
+                label: "驚き判定の中心 X",
+                min: 0,
+                max: 1280,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "near",
+                key: "y",
+                label: "驚き判定の中心 Y",
+                min: 0,
+                max: 800,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "near",
+                key: "rx",
+                label: "驚き判定の幅",
+                min: 0,
+                max: 640,
+                step: 5,
+                unit: "px",
+            },
+            {
+                section: "near",
+                key: "ry",
+                label: "驚き判定の高さ",
+                min: 0,
+                max: 400,
+                step: 5,
+                unit: "px",
+            },
+        ],
+    },
+];
+
+function readOption(settings: GameSettings, field: OptionField) {
+    return (settings[field.section] as Record<string, number>)[field.key];
+}
+
+function updateOption(
+    settings: GameSettings,
+    field: OptionField,
+    value: number,
+): GameSettings {
+    return {
+        ...settings,
+        [field.section]: {
+            ...settings[field.section],
+            [field.key]: value,
+        },
+    } as GameSettings;
+}
+
 export default function App() {
+    const [draftSettings, setDraftSettings] = useState(() => {
+        const saved = loadSettings();
+        applySettings(saved);
+        return saved;
+    });
+    const [optionsOpen, setOptionsOpen] = useState(false);
     const [mode, setMode] = useState<Mode>("setup");
     const [state, setState] = useState(initialState);
     const [hand, setHand] = useState<Hand | null>(null);
@@ -41,6 +411,24 @@ export default function App() {
         controller.current = initialState();
         setState(controller.current);
     }, []);
+
+    const openOptions = () => {
+        setDraftSettings(loadSettings());
+        setOptionsOpen(true);
+    };
+
+    const applyOptions = () => {
+        const saved = saveSettings(draftSettings);
+        applySettings(saved);
+        setDraftSettings(saved);
+        setOptionsOpen(false);
+    };
+
+    const resetOptions = () => {
+        const defaults = saveSettings(defaultSettings());
+        applySettings(defaults);
+        setDraftSettings(defaults);
+    };
 
     const begin = async (next: "camera" | "mouse") => {
         leave();
@@ -146,6 +534,10 @@ export default function App() {
     useEffect(() => {
         const key = (e: KeyboardEvent) => {
             if (e.key === "Escape") {
+                if (optionsOpen) {
+                    setOptionsOpen(false);
+                    return;
+                }
                 leave();
                 return;
             }
@@ -192,7 +584,7 @@ export default function App() {
         };
         window.addEventListener("keydown", key);
         return () => window.removeEventListener("keydown", key);
-    }, [leave]);
+    }, [leave, optionsOpen]);
 
     const move = (event: React.PointerEvent<SVGSVGElement>) => {
         if (mode !== "mouse") return;
@@ -375,8 +767,131 @@ export default function App() {
                                 </>
                             )}
                         </div>
+                        {mode === "setup" && (
+                            <button
+                                className="text-button options-trigger"
+                                type="button"
+                                aria-haspopup="dialog"
+                                onClick={openOptions}
+                            >
+                                オプション
+                            </button>
+                        )}
                     </div>
                 </section>
+            )}
+            {!playing && optionsOpen && (
+                <div
+                    className="options-backdrop"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget)
+                            setOptionsOpen(false);
+                    }}
+                >
+                    <section
+                        className="options-panel"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="options-title"
+                    >
+                        <header className="options-header">
+                            <div>
+                                <h2 id="options-title">オプション</h2>
+                                <p>
+                                    調整した値は、このブラウザに保存されます。
+                                </p>
+                            </div>
+                            <button
+                                className="text-button"
+                                type="button"
+                                onClick={() => setOptionsOpen(false)}
+                            >
+                                閉じる
+                            </button>
+                        </header>
+                        <form
+                            className="options-form"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                applyOptions();
+                            }}
+                        >
+                            {OPTION_GROUPS.map((group) => (
+                                <details
+                                    className="options-group"
+                                    key={group.title}
+                                    open
+                                >
+                                    <summary>{group.title}</summary>
+                                    <div className="options-fields">
+                                        {group.fields.map((field) => (
+                                            <label
+                                                className="option-field"
+                                                key={`${field.section}-${field.key}`}
+                                            >
+                                                <span>{field.label}</span>
+                                                <span className="option-value">
+                                                    <input
+                                                        type="number"
+                                                        min={field.min}
+                                                        max={field.max}
+                                                        step={field.step}
+                                                        value={readOption(
+                                                            draftSettings,
+                                                            field,
+                                                        )}
+                                                        onChange={(event) => {
+                                                            const value =
+                                                                event
+                                                                    .currentTarget
+                                                                    .valueAsNumber;
+                                                            if (
+                                                                Number.isFinite(
+                                                                    value,
+                                                                )
+                                                            )
+                                                                setDraftSettings(
+                                                                    (current) =>
+                                                                        updateOption(
+                                                                            current,
+                                                                            field,
+                                                                            value,
+                                                                        ),
+                                                                );
+                                                        }}
+                                                    />
+                                                    {field.unit && (
+                                                        <small>
+                                                            {field.unit}
+                                                        </small>
+                                                    )}
+                                                </span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </details>
+                            ))}
+                            <p className="options-note">
+                                画面サイズとまばたきの速さは固定です。
+                            </p>
+                            <footer className="options-actions">
+                                <button
+                                    className="text-button"
+                                    type="button"
+                                    onClick={resetOptions}
+                                >
+                                    初期値に戻す
+                                </button>
+                                <button
+                                    className="primary"
+                                    type="submit"
+                                >
+                                    保存する
+                                </button>
+                            </footer>
+                        </form>
+                    </section>
+                </div>
             )}
         </main>
     );
